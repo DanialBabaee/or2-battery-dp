@@ -6,9 +6,9 @@ authors:
     given-names: Danial
     affiliation: "School of Industrial Engineering, College of Engineering, University of Tehran"
 version: 0.1.0
-date-released: 2026-11-29
+date-released: 2026-12-08
 license: MIT
-repository-code: "https://github.com/<user>/or2-battery-dp"
+repository-code: "https://github.com/DanialBabaee/or2-battery-dp"
 # doi: 10.5281/zenodo.XXXXXXX   # add after the first Zenodo release
 keywords:
   - dynamic programming
