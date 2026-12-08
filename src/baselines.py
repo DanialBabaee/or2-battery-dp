@@ -1,0 +1,90 @@
+"""Baselines.
+
+B1  rule-based: charge at rated power in the k cheapest hours, discharge in the k most expensive hours,
+    executed chronologically; trades only if the price spread covers nameplate losses and the linear degradation cost
+    (cf. TOU rule in Omar, 2026; fixed buy/sell blocks in Walawalkar et al., 2007).
+B2  MILP with the linearised battery model: constant efficiencies + throughput degradation cost,
+    binary variable preventing simultaneous charge/discharge (Hesse et al., 2019; Grimaldi et al., 2024;
+    Puech et al., 2023). Solved with HiGHS through scipy.optimize.milp.
+B3  deterministic DP with the same linearised model -> dp_solver.solve_day(model='linear').
+"""
+import time
+import numpy as np
+from scipy.optimize import milp, LinearConstraint, Bounds
+from scipy.sparse import lil_matrix
+
+from .config import BatteryParams, DEFAULT
+from . import battery as bat
+from . import degradation as deg
+
+
+def rule_based(prices, bp: BatteryParams = DEFAULT, k=2):
+    """Move the energy between s0 and s_max once per day: charge it in the k cheapest hours and
+    discharge it in the k most expensive hours (in whatever chronological order they occur).
+    Block energy dE = (s_max - s0) E keeps the SOC inside the window for any ordering and returns
+    the battery to s0 under nameplate efficiencies."""
+    t0 = time.perf_counter()
+    lam = np.asarray(prices, dtype=float)
+    T = len(lam)
+    eta_c, eta_d = bat.lin_efficiencies(bp)
+    c_lin = deg.linear_cost_per_mwh(bp)
+    dE = (bp.s_max - bp.s0) * bp.E_nom
+    p_c = min(bp.P_max, dE / (k * eta_c * bp.dt))
+    p_d = min(bp.P_max, dE * eta_d / (k * bp.dt))
+    order = np.argsort(lam, kind="stable")
+    cheap, dear = order[:k], order[::-1][:k]
+    p = np.zeros(T)
+    # trade only if the spread covers nameplate losses and the linear degradation cost
+    spread_ok = lam[dear].mean() * eta_d - lam[cheap].mean() / eta_c - c_lin > 0
+    if spread_ok and len(np.intersect1d(cheap, dear)) == 0:
+        p[cheap] = -p_c
+        p[dear] = p_d
+    return dict(p_ac=p, time=time.perf_counter() - t0, planned_obj=np.nan)
+
+
+def milp_linear(prices, bp: BatteryParams = DEFAULT, time_limit=60.0):
+    """Linearised MILP. Variables per hour: pc, pd (AC, MW), u (binary); SOC e_1..e_T (MWh)."""
+    t0 = time.perf_counter()
+    lam = np.asarray(prices, dtype=float)
+    T = len(lam)
+    eta_c, eta_d = bat.lin_efficiencies(bp)
+    c_lin = deg.linear_cost_per_mwh(bp)
+    dt, E = bp.dt, bp.E_nom
+    # variable layout: [pc(T), pd(T), u(T), e(T)]  (e_t = energy after hour t)
+    nv = 4 * T
+    ipc, ipd, iu, ie = 0, T, 2 * T, 3 * T
+    c = np.zeros(nv)
+    c[ipc:ipc + T] = lam * dt                     # minimise cost  -> buy
+    c[ipd:ipd + T] = -lam * dt + c_lin * dt / eta_d  # sell revenue minus linear degradation cost on internal discharge energy
+    A = lil_matrix((3 * T, nv))
+    lb, ub = [], []
+    r = 0
+    e0 = bp.s0 * E
+    for t in range(T):                            # energy balance
+        A[r, ie + t] = 1.0
+        if t > 0:
+            A[r, ie + t - 1] = -1.0
+        A[r, ipc + t] = -eta_c * dt
+        A[r, ipd + t] = dt / eta_d
+        rhs = e0 if t == 0 else 0.0
+        lb.append(rhs); ub.append(rhs); r += 1
+    for t in range(T):                            # pc <= P u ; pd <= P (1-u)
+        A[r, ipc + t] = 1.0; A[r, iu + t] = -bp.P_max; lb.append(-np.inf); ub.append(0.0); r += 1
+        A[r, ipd + t] = 1.0; A[r, iu + t] = bp.P_max; lb.append(-np.inf); ub.append(bp.P_max); r += 1
+    lo = np.zeros(nv); hi = np.zeros(nv)
+    hi[ipc:ipc + T] = bp.P_max
+    hi[ipd:ipd + T] = bp.P_max
+    hi[iu:iu + T] = 1.0
+    lo[ie:ie + T] = bp.s_min * E
+    hi[ie:ie + T] = bp.s_max * E
+    lo[ie + T - 1] = hi[ie + T - 1] = e0          # terminal SOC = s0
+    integ = np.zeros(nv); integ[iu:iu + T] = 1
+    res = milp(c, constraints=LinearConstraint(A.tocsr(), lb, ub), integrality=integ,
+               bounds=Bounds(lo, hi), options=dict(time_limit=time_limit, mip_rel_gap=1e-9, disp=False))
+    if res.x is None:
+        raise RuntimeError(f"MILP failed: {res.message}")
+    x = res.x
+    p = x[ipd:ipd + T] - x[ipc:ipc + T]
+    soc_plan = np.concatenate([[bp.s0], x[ie:ie + T] / E])
+    return dict(p_ac=p, soc_plan=soc_plan, planned_obj=float(-res.fun),
+                time=time.perf_counter() - t0, status=res.message)

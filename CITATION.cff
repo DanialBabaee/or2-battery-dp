@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite it as below."
+title: "Deterministic DP for battery charge-discharge scheduling under known day-ahead prices: code and data"
+authors:
+  - family-names: Babaee
+    given-names: Danial
+    affiliation: "School of Industrial Engineering, College of Engineering, University of Tehran"
+version: 0.1.0
+date-released: 2026-11-29
+license: MIT
+repository-code: "https://github.com/<user>/or2-battery-dp"
+# doi: 10.5281/zenodo.XXXXXXX   # add after the first Zenodo release
+keywords:
+  - dynamic programming
+  - battery energy storage
+  - energy arbitrage
+  - day-ahead market
+  - battery degradation
+references:
+  - type: data
+    title: "European wholesale electricity price data"
+    authors:
+      - name: Ember
+    url: "https://ember-energy.org/data/european-wholesale-electricity-price-data/"
+    license: CC-BY-4.0

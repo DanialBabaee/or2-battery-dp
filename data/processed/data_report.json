@@ -1,0 +1,29 @@
+{
+  "cleaning": {
+    "n_raw": 8784,
+    "n_duplicates": 0,
+    "median_step_min": 60.0,
+    "n_missing_hours": 0,
+    "n_missing_after_interp": 0,
+    "n_negative": 457
+  },
+  "stats": {
+    "hours": 8784,
+    "mean": 78.51203324225865,
+    "std": 52.72640883769935,
+    "min": -135.45,
+    "p05": -0.01,
+    "median": 79.58500000000001,
+    "p95": 143.25,
+    "max": 936.28,
+    "negative_hours": 457,
+    "mean_daily_spread": 111.20453551912568,
+    "median_daily_spread": 96.885,
+    "days": 366,
+    "day_lengths": {
+      "24": 364,
+      "23": 1,
+      "25": 1
+    }
+  }
+}
