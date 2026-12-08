@@ -9,7 +9,7 @@ version: 0.1.0
 date-released: 2026-12-08
 license: MIT
 repository-code: "https://github.com/DanialBabaee/or2-battery-dp"
-# doi: 10.5281/zenodo.XXXXXXX   # add after the first Zenodo release
+doi: 10.5281/zenodo.24965553
 keywords:
   - dynamic programming
   - battery energy storage
