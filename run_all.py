@@ -30,7 +30,7 @@ TAB = RES / "tables"
 
 
 def write(df, name, index=False):
-    df.to_csv(TAB / f"{name}.csv", index=index)
+    df.to_csv(TAB / f"{name}.csv", index=index, lineterminator="\n")
     return name
 
 
@@ -51,12 +51,24 @@ def table4(report):
     return pd.DataFrame(rows, columns=["statistic", "value"])
 
 
+def hourly_profile(s_local):
+    """Average price by hour of day with the 10th-90th percentile band (Figure 2b, Section 3.6.4)."""
+    g = s_local.groupby(s_local.index.hour)
+    m = g.mean()
+    df = pd.DataFrame({"hour": m.index, "mean": m.values,
+                       "p10": g.quantile(0.10).values, "p90": g.quantile(0.90).values})
+    v = df["mean"].values
+    df["local_peak"] = [bool(0 < h < len(v) - 1 and v[h] > v[h - 1] and v[h] > v[h + 1]) for h in range(len(v))]
+    df["local_trough"] = [bool(0 < h < len(v) - 1 and v[h] < v[h - 1] and v[h] < v[h + 1]) for h in range(len(v))]
+    return df
+
+
 def table_hash(path):
     df = pd.read_csv(path)
     df = df[[c for c in df.columns if "time" not in c.lower()]]
     num = df.select_dtypes("number").columns
     df[num] = df[num].round(6) + 0.0           # + 0.0 turns -0.0 into 0.0
-    return hashlib.sha256(df.to_csv(index=False).encode()).hexdigest()
+    return hashlib.sha256(df.to_csv(index=False, lineterminator="\n").encode()).hexdigest()
 
 
 def main():
@@ -81,20 +93,22 @@ def main():
 
     print("[3/7] E0 validation")
     e0_days, e0 = ex.run_e0(days)
-    e0_days.to_csv(RES / "e0_days.csv", index=False)
+    e0_days.to_csv(RES / "e0_days.csv", index=False, lineterminator="\n")
     write(e0, "table6_e0_validation")
 
     print("[4/7] main run over all days (E1, E2, E4)")
     daily, cycles, sched = ex.run_main(days)
-    daily.to_csv(RES / "daily_results.csv", index=False)
-    cycles.to_csv(RES / "cycles.csv", index=False)
-    sched.to_csv(RES / "schedules.csv", index=False)
+    daily.to_csv(RES / "daily_results.csv", index=False, lineterminator="\n")
+    cycles.to_csv(RES / "cycles.csv", index=False, lineterminator="\n")
+    sched.to_csv(RES / "schedules.csv", index=False, lineterminator="\n")
     write(ex.e1_profit_gap(daily), "table7_e1_profit_gap")
     write(ex.e1_schedules(daily, sched, cycles), "table8_e1_schedule_metrics")
     write(ex.e2_summary(daily), "table9_e2_main_comparison")
     write(ex.e4_summary(daily), "table11_e4_option_A_vs_B")
     write(ex.monthly(daily), "tableS1_monthly_profit", index=True)
     write(ex.efficiency_table(), "tableS2_model_efficiency")
+    write(ex.model_constants(), "tableS3_model_constants")
+    write(hourly_profile(s), "tableS4_hourly_price_profile")
 
     print("[5/7] E3 sensitivity")
     write(ex.run_e3(days), "table10_e3_sensitivity")
@@ -114,7 +128,7 @@ def main():
                                                              "schedules.csv")]
     manifest = {str(f.as_posix()): table_hash(f) for f in files}
     manifest["data/processed/de_lu_dayahead_2024_hourly.csv"] = hashlib.sha256(
-        Path("data/processed/de_lu_dayahead_2024_hourly.csv").read_bytes()).hexdigest()
+        Path("data/processed/de_lu_dayahead_2024_hourly.csv").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     print(f"done in {time.perf_counter() - t_start:.0f} s")
 
     if a.verify:

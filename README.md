@@ -13,13 +13,19 @@ full rainflow counting.
 
 ## Reproduce everything with one command
 
-Python 3.13 and the exact package versions in `requirements.txt` were used.
+The results were produced with Python 3.13 and the exact package versions in `requirements.txt`.
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt          # Python 3.12 or newer
+pip install -r requirements-compat.txt   # Python 3.10 or 3.11 (older, tested package versions)
 python run_all.py            # about 2 minutes on a laptop
 python run_all.py --verify   # same run, then checks every result file against results/manifest.json
 ```
+
+Tested before release: `python run_all.py --verify` reports all 16 result files identical with Python 3.13 and
+`requirements.txt`, and with Python 3.10, 3.11 and 3.13 and `requirements-compat.txt`. The check ignores line
+endings, so it also passes on Windows. Both commands rewrite the files in `results/`; afterwards the solve-time columns show the
+times measured on your computer, while every other value stays as published.
 
 `run_all.py` runs the unit tests, prepares the data, runs experiments E0 to E4 and writes every table and
 figure of the paper to `results/`. Nothing in the paper's Results section is produced by hand.
@@ -71,6 +77,8 @@ Equation, table and figure numbers refer to the paper.
 | `tables/table11_e4_option_A_vs_B.csv` | E4 |
 | `tables/tableS1_monthly_profit.csv` | Realised profit by month and half-year, gain of DP-NL over the MILP (Figure 7) |
 | `tables/tableS2_model_efficiency.csv` | One-way and round-trip efficiency of the nonlinear model by power and SOC |
+| `tables/tableS3_model_constants.csv` | Derived constants quoted in the Methodology (nameplate efficiencies, c_lin, converter peak, B1 powers) |
+| `tables/tableS4_hourly_price_profile.csv` | Average price by hour of day with the 10th-90th percentile band (Figure 2b) |
 | `daily_results.csv` | One row per day and method: planned and realised metrics, solve time |
 | `cycles.csv` | Every rainflow cycle of every realised schedule |
 | `schedules.csv` | Hourly price, planned and realised power and SOC of every method |
@@ -101,5 +109,7 @@ download date, coverage and SHA-256 checksum of the raw file. The code is MIT-li
 
 ## Cite
 
-See `CITATION.cff`. Every release is archived on Zenodo; version 0.1.0 has the DOI
+See `CITATION.cff`. Every release is archived on Zenodo. All versions:
+[10.5281/zenodo.24965552](https://doi.org/10.5281/zenodo.24965552); version 0.2.0:
+[10.5281/zenodo.25442211](https://doi.org/10.5281/zenodo.25442211); version 0.1.0:
 [10.5281/zenodo.24965553](https://doi.org/10.5281/zenodo.24965553).

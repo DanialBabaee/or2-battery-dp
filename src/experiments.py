@@ -190,8 +190,31 @@ def efficiency_table(bp=BP, powers=(0.1, 0.25, 0.4, 0.5, 0.75, 1.0), socs=(0.2, 
             p_int_d = float(bat.internal_from_dc(bat.dc_from_ac(np.array([P * bp.P_max]), bp), s, bp)[0])
             p_int_c = float(bat.internal_from_dc(bat.dc_from_ac(np.array([-P * bp.P_max]), bp), s, bp)[0])
             eta_d, eta_c = P * bp.P_max / p_int_d, -p_int_c / (P * bp.P_max)
-            rows.append(dict(soc=s, power_share=P, eta_charge=eta_c, eta_discharge=eta_d, round_trip=eta_c * eta_d))
+            rows.append(dict(soc=s, power_share=P, eta_converter=float(bat.eta_pcs(np.array([P]), bp)[0]),
+                             eta_charge=eta_c, eta_discharge=eta_d, round_trip=eta_c * eta_d))
     return pd.DataFrame(rows)
+
+
+def model_constants(bp=BP):
+    """Derived constants quoted in the Methodology section (Sections 3.2 and 3.4)."""
+    from . import battery as bat
+    from . import degradation as deg
+    eta_c, eta_d = bat.lin_efficiencies(bp)
+    x = np.linspace(0.01, 1.0, 991)
+    eta = bat.eta_pcs(x, bp)
+    dE = 0.4 * bp.E_nom                      # B1 block: 40% of capacity = 0.8 MWh of internal energy
+    rows = [
+        ("r0 on charge (1/MW)", bp.r_c0), ("r0 on discharge (1/MW)", bp.r_d0),
+        ("nameplate eta_c (rated power, SOC 50%)", eta_c), ("nameplate eta_d (rated power, SOC 50%)", eta_d),
+        ("nameplate round trip", eta_c * eta_d),
+        ("converter efficiency peak at x (share of rated power)", float(x[np.argmax(eta)])),
+        ("converter efficiency at its peak", float(eta.max())),
+        ("delta_ref", 0.8),
+        ("c_lin (EUR per MWh of internal discharge energy)", float(deg.linear_cost_per_mwh(bp))),
+        ("2 Phi(0.5) / Phi(1)", float(2 * deg.phi(0.5, bp) / deg.phi(1.0, bp))),
+        ("B1 charge power (MW)", dE / (2 * eta_c * bp.dt)), ("B1 discharge power (MW)", dE * eta_d / (2 * bp.dt)),
+    ]
+    return pd.DataFrame(rows, columns=["constant", "value"])
 
 
 # ---------------------------------------------------------------- E3

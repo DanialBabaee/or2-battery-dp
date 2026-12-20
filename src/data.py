@@ -101,7 +101,7 @@ def prepare(raw_path, out_dir="data/processed", year=2024):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     s_h.rename("price_eur_mwh").to_frame().to_csv(out / f"de_lu_dayahead_{year}_hourly.csv",
-                                                    index_label="datetime_local")
+                                                    index_label="datetime_local", lineterminator="\n")
     report = {"cleaning": cleaning, "stats": stats}
     with open(out / "data_report.json", "w") as f:
         json.dump(report, f, indent=2)

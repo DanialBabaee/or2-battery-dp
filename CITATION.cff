@@ -5,11 +5,11 @@ authors:
   - family-names: Babaee
     given-names: Danial
     affiliation: "School of Industrial Engineering, College of Engineering, University of Tehran"
-version: 0.2.0
+version: 0.2.1
 date-released: 2026-12-20
 license: MIT
 repository-code: "https://github.com/DanialBabaee/or2-battery-dp"
-doi: 10.5281/zenodo.24965553
+doi: 10.5281/zenodo.24965552
 keywords:
   - dynamic programming
   - battery energy storage

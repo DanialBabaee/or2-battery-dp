@@ -1,0 +1,13 @@
+constant,value
+r0 on charge (1/MW),0.0212
+r0 on discharge (1/MW),0.02285
+"nameplate eta_c (rated power, SOC 50%)",0.9064710453924496
+"nameplate eta_d (rated power, SOC 50%)",0.9004459218616693
+nameplate round trip,0.8162281561093153
+converter efficiency peak at x (share of rated power),0.343
+converter efficiency at its peak,0.967871070030581
+delta_ref,0.8
+c_lin (EUR per MWh of internal discharge energy),52.97749602211607
+2 Phi(0.5) / Phi(1),0.48971014879346353
+B1 charge power (MW),0.4412716788177422
+B1 discharge power (MW),0.36017836874466774
