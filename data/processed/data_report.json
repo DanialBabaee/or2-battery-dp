@@ -17,9 +17,19 @@
     "p95": 143.25,
     "max": 936.28,
     "negative_hours": 457,
+    "negative_days": 88,
     "mean_daily_spread": 111.20453551912568,
     "median_daily_spread": 96.885,
+    "p10_daily_spread": 44.685,
+    "p90_daily_spread": 177.38,
+    "max_daily_spread": 828.93,
     "days": 366,
+    "short_days": [
+      "2024-03-31"
+    ],
+    "long_days": [
+      "2024-10-27"
+    ],
     "day_lengths": {
       "24": 364,
       "23": 1,

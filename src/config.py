@@ -3,7 +3,7 @@
 Units: energy MWh, power MW, time h, money EUR, prices EUR/MWh.
 Sign convention: AC power p > 0 = discharge (sell), p < 0 = charge (buy).
 """
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ class BatteryParams:
     # special case (c = 0) of N(d) = a d^b e^{c d} used by Ali et al. (2025).
     k_p: float = 2.03
     N_100: float = 3000.0       # full cycles to end of life (80% SOH) at 100% depth (assumption; E3)
-    R_rep: float = 200_000.0    # replacement cost [EUR/MWh] = 200 EUR/kWh (Schade 2024: 150; Hesse 2019: 250-500)
+    R_rep: float = 200_000.0    # replacement cost [EUR/MWh] = 200 EUR/kWh x 10^3 kWh/MWh (Schade 2024: 150; Hesse 2019: 250-500)
 
     # --- linearised model used by the MILP baseline (B2) and linear DP (B3) ---
     lin_eta_mode: str = "nameplate"   # constant efficiency = nonlinear model at rated power, mid-SOC

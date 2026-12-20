@@ -1,0 +1,16 @@
+{
+  "results/tables/table10_e3_sensitivity.csv": "4fa4429cf1bbdf0ea7c4f9738e9e749f486baec2eeeb241e12e26734b0959df0",
+  "results/tables/table11_e4_option_A_vs_B.csv": "8515f75b749e38f75fc41a7bf7d178a976c52cd934e04d25a06b09c1c9fd1984",
+  "results/tables/table4_price_statistics.csv": "3dcd8acf3a08d237d361ebdc7e146cbbac786e9cf28f1c7afaae22e7e68b68d5",
+  "results/tables/table6_e0_validation.csv": "f8160042895ffd29294810f989611f5a9291b5b4ddba2544569341b75d2b9503",
+  "results/tables/table7_e1_profit_gap.csv": "e2113d8931826b73e8a17e5ec2e19b77e0322f4167316189b279b51631639da4",
+  "results/tables/table8_e1_schedule_metrics.csv": "da364daba44783063f1e08b0b3dedb95e484c94af7a17037628953c0fd6fe43b",
+  "results/tables/table9_e2_main_comparison.csv": "bd5198b27a10dd59439155fbd47cb30d30c5c71431c25e5940f69b3fd55695c3",
+  "results/tables/tableS1_monthly_profit.csv": "fde6f662f626f6bc9c7fad54f464cf5b92a5196fa2ecdbbca80917e05b82b51e",
+  "results/tables/tableS2_model_efficiency.csv": "eaf1a5681908e1ba78c0e64457e2f29581c1793b187be0262eb6645abfea7d9f",
+  "results/e0_days.csv": "2966b9b77643d7e1746127f9d74dd4386c097f1651efff4ce05a894de9a3ae75",
+  "results/daily_results.csv": "52e182b7ca2895c57fbf49b15fc5f8595b99f138043f2cda9fc5623b94e5d8fc",
+  "results/cycles.csv": "4f01b601e8ffc92549e43aec9c33a5e34550956c208a03f87fd9c3fe38bdf850",
+  "results/schedules.csv": "17a4731daac55a27a694f551b0e715255f8d9a34402f6ec8626d5886d9e7a65e",
+  "data/processed/de_lu_dayahead_2024_hourly.csv": "3ddc621204025f55d61740a9c0db4d20ad2532c2c2e7bbc74daf23cd894bdc35"
+}

@@ -1,7 +1,7 @@
 """Cycle-depth degradation: stress function, rainflow evaluation (ex post), and planning costs used inside DP.
 
-Phi(d)   = d^k_p / N_100                fraction of battery life consumed by one full cycle of depth d (Eq. 8)
-cost     = R_rep * E_nom * damage       replacement-cost valuation (Xu et al., 2018; Humiston et al., 2026)
+Phi(d)   = d^k_p / N_100                fraction of battery life consumed by one full cycle of depth d (Eq. 6)
+cost     = R_rep * E_nom * damage       rainflow degradation cost (Eq. 7); R_rep is in EUR/MWh (= 10^3 R)
 
 Inside DP (planning): option A (state = SOC only) or option B (state = SOC + last turning point).
 Ex post (evaluation, every method): full rainflow counting on the realised SOC path (ASTM E1049).
@@ -65,6 +65,14 @@ def rainflow(x):
     return out
 
 
+def cycle_depths(soc_path):
+    """Rainflow cycle depths and weights as two arrays (depth, count)."""
+    cyc = rainflow(soc_path)
+    if not cyc:
+        return np.zeros(0), np.zeros(0)
+    return np.array([c[0] for c in cyc]), np.array([c[1] for c in cyc])
+
+
 def rainflow_damage(soc_path, bp: BatteryParams = DEFAULT):
     cycles = rainflow(soc_path)
     if not cycles:
@@ -92,7 +100,7 @@ def cost_option_A(s, s_next, bp: BatteryParams = DEFAULT):
 
 
 def linear_cost_per_mwh(bp: BatteryParams = DEFAULT):
-    """Throughput cost of the linearised model [EUR per MWh of internal discharge energy] (Eq. 15).
+    """Throughput cost c_lin of the linearised model [EUR per MWh of internal discharge energy] (Eq. 12).
 
     Calibrated so that one cycle of the reference depth costs exactly what the nonlinear model says.
     """

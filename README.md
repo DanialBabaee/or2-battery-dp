@@ -5,10 +5,40 @@ Scheduling under Known Electricity Prices with Nonlinear Efficiency and Degradat
 (Operations Research 2, School of Industrial Engineering, University of Tehran).
 
 A 1 MW / 2 MWh battery trades on the DE-LU day-ahead market in 2024 at hourly resolution. The main
-method is deterministic dynamic programming (DP) with a nonlinear battery model: equivalent-circuit
-losses, power-dependent converter efficiency and cycle-depth degradation. It is compared with a
-rule-based strategy, a linearised MILP and DP with the linearised model. Every schedule is replayed on
-the same nonlinear battery model, and its degradation cost is computed by full rainflow counting.
+method is deterministic dynamic programming (DP-NL) with a nonlinear battery model: equivalent-circuit
+losses, power-dependent converter efficiency and cycle-depth degradation. It is compared with three
+baselines: a rule-based strategy (B1), a linearised MILP (B2) and DP with the linearised model (B3, DP-LIN).
+Every schedule is replayed on the same nonlinear battery model, and its degradation cost is computed by
+full rainflow counting.
+
+## Reproduce everything with one command
+
+Python 3.13 and the exact package versions in `requirements.txt` were used.
+
+```bash
+pip install -r requirements.txt
+python run_all.py            # about 2 minutes on a laptop
+python run_all.py --verify   # same run, then checks every result file against results/manifest.json
+```
+
+`run_all.py` runs the unit tests, prepares the data, runs experiments E0 to E4 and writes every table and
+figure of the paper to `results/`. Nothing in the paper's Results section is produced by hand.
+
+**What is reproduced exactly.** All methods are deterministic and E0 draws its 30 days with a fixed seed
+(42), so every number in every table is identical between runs. The only exception is solve time, which
+depends on the computer. `results/manifest.json` stores a SHA-256 hash of each result table with the
+time columns removed and values rounded to six decimals, and `--verify` compares a fresh run with it.
+Figures can differ by a few pixels if a different serif font is installed.
+
+## Experiments (Table 3 of the paper)
+
+| Experiment | Question | Output |
+| --- | --- | --- |
+| E0 Validation | Does DP-LIN reproduce the MILP optimum of the same linear model? | Table 6, Figure 9a |
+| E1 Linearisation error (RQ1) | How far is the profit planned by the linear model from the profit it realises, and how do schedules differ? | Tables 7 and 8, Figures 3, 4 and 5 |
+| E2 Main comparison (RQ2) | Realised profit, paired Wilcoxon tests and solve time of DP-NL against B1, B2, B3 | Table 9, Figures 6 and 7 |
+| E3 Sensitivity | SOC grid, k_p, N_100, R, kappa_u, kappa_r | Table 10, Figures 8 and 9b |
+| E4 State approximation | Option A (state = SOC) against option B (state = SOC and last turning point) | Table 11, Figure 10 |
 
 ## Layout
 
@@ -17,40 +47,49 @@ Equation, table and figure numbers refer to the paper.
 | Path | Content | In the paper |
 | --- | --- | --- |
 | `src/config.py` | All base-case parameters, with sources | Table 5 |
-| `src/battery.py` | SOC balance, internal-resistance losses, converter efficiency, transitions, simulator | Eqs. (2)–(5) |
+| `src/battery.py` | SOC balance, internal-resistance losses, converter efficiency, transitions, replay simulator | Eqs. (2)–(5) |
 | `src/degradation.py` | Stress function, rainflow counting (ASTM E1049), option A cost, linear cost | Eqs. (6), (7), (10), (12) |
-| `src/dp_solver.py` | Backward Bellman recursion (DP-NL, DP-LIN), option B (augmented state) | Eqs. (8), (9), (11) |
+| `src/dp_solver.py` | Backward Bellman recursion (DP-NL, DP-LIN), option B (augmented state) | Eqs. (8), (9), (11a)–(11c) |
 | `src/baselines.py` | B1 rule-based strategy, B2 MILP (HiGHS through SciPy) | Eq. (13) |
-| `src/evaluate.py` | Replay on the nonlinear model, realised profit, paired Wilcoxon test | Eq. (14) |
-| `src/data.py` | Loading and cleaning the Ember file, daily split, descriptive statistics | Data section, Table 4 |
-| `prepare_data.py` | Raw file to `data/processed/`, statistics, price figure | Table 4, Figure 2 |
-| `run_e0.py` | E0: DP-LIN against the MILP on 30 random days | Table 3 |
-| `run_experiments.py` | E1 and E2 over all days, E4 with `--with-B` | Table 3 |
-| `tests/test_core.py` | Unit tests: rainflow against the ASTM E1049 example, model round trip, DP consistency, option A against rainflow | |
+| `src/evaluate.py` | Replay on the nonlinear model, realised profit and metrics, paired Wilcoxon test | Eq. (14) |
+| `src/data.py` | Loading and cleaning the Ember file, daily split, descriptive statistics | Section 3.6, Table 4 |
+| `src/experiments.py` | Experiments E0–E4 and their summary tables | Tables 6–11 |
+| `src/plots.py` | All figures | Figures 2–10 |
+| `run_all.py` | One command for every result | |
+| `tests/test_core.py` | Unit tests: rainflow against the ASTM E1049 example, model round trip, DP plan against replay, option A against rainflow, DP-LIN against the MILP, option B costs against Eqs. (11a)–(11c) | |
 
-## Reproduce
+## Outputs in `results/`
 
-Python 3.13 and the exact package versions in `requirements.txt` were used.
+| File | Content |
+| --- | --- |
+| `tables/table4_price_statistics.csv` | Table 4 |
+| `tables/table6_e0_validation.csv` | E0 |
+| `tables/table7_e1_profit_gap.csv` | E1: planned against realised profit and its decomposition |
+| `tables/table8_e1_schedule_metrics.csv` | E1: how the schedules differ |
+| `tables/table9_e2_main_comparison.csv` | E2: annual totals, gain of DP-NL, Wilcoxon tests, solve time |
+| `tables/table10_e3_sensitivity.csv` | E3 |
+| `tables/table11_e4_option_A_vs_B.csv` | E4 |
+| `tables/tableS1_monthly_profit.csv` | Realised profit by month and half-year, gain of DP-NL over the MILP (Figure 7) |
+| `tables/tableS2_model_efficiency.csv` | One-way and round-trip efficiency of the nonlinear model by power and SOC |
+| `daily_results.csv` | One row per day and method: planned and realised metrics, solve time |
+| `cycles.csv` | Every rainflow cycle of every realised schedule |
+| `schedules.csv` | Hourly price, planned and realised power and SOC of every method |
+| `e0_days.csv` | E0 per day and grid |
+| `results.xlsx` | All of the above in one Excel workbook, one sheet per file |
+| `figures/*.png` | Figures 2–10 (300 dpi) |
+| `manifest.json` | Hashes for `--verify` |
 
-```bash
-pip install -r requirements.txt
-python -m tests.test_core
-python prepare_data.py data/raw/ember_hourly_Germany.csv
-python run_e0.py
-python run_experiments.py --with-B
-```
-
-All methods are deterministic, and the 30 E0 days are drawn with a fixed seed. Rerunning the
-commands gives the same processed data, statistics and profits. Solve times depend on the hardware
-and vary between runs. As a check, `run_e0.py` should report a relative gap between DP-LIN and the
-MILP of 0.139% on the 1% SOC grid, with the DP never above the MILP optimum.
+Column names: profits, revenues and costs in EUR; `efc` = equivalent full cycles (internal discharge
+energy divided by capacity); `*_gain_pct` = relative difference of realised profit; `time_s` and `*_ms` =
+solve time per day. Solve times exclude the one-off computation of the DP transition tables, which `table10` reports as `dpnl_table_build_time_ms`.
 
 ## Assumptions
 
 Parameters taken from the literature are cited next to each value in `src/config.py`. Three groups
 are assumptions of this study and are varied in the sensitivity analysis: the shape and size of the
 SOC dependence of the internal resistance (`kappa_u`, `kappa_r`), the cycle life at full depth
-(`N_100`) and the battery replacement cost (`R_rep`).
+(`N_100`) and the battery replacement cost (`R_rep`). Prices are assumed known for the whole day
+(perfect foresight of the day-ahead auction result), and the battery is a price-taker.
 
 ## Data
 
@@ -62,4 +101,5 @@ download date, coverage and SHA-256 checksum of the raw file. The code is MIT-li
 
 ## Cite
 
-See `CITATION.cff`. The Zenodo DOI is added there after the first release.
+See `CITATION.cff`. Every release is archived on Zenodo; version 0.1.0 has the DOI
+[10.5281/zenodo.24965553](https://doi.org/10.5281/zenodo.24965553).

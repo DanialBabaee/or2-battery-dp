@@ -17,7 +17,7 @@ def ocv_pu(s, bp: BatteryParams = DEFAULT):
 
 
 def r_coef(s, discharging, bp: BatteryParams = DEFAULT):
-    """Loss coefficient r(s) [1/MW] so that loss = r(s) * p_int^2 / u(s)^2 (Eq. 4)."""
+    """Loss coefficient r(s) [1/MW] (Eq. 3); the resistive loss is r(s) * p_int^2 / u(s)^2 (Eq. 4)."""
     s = np.asarray(s, dtype=float)
     shape = 1.0 + bp.kappa_r * ((s - 0.5) / 0.4) ** 2
     r0 = np.where(discharging, bp.r_d0, bp.r_c0)
@@ -25,7 +25,7 @@ def r_coef(s, discharging, bp: BatteryParams = DEFAULT):
 
 
 def dc_from_internal(p_int, s_mid, bp: BatteryParams = DEFAULT):
-    """DC terminal power from internal power (Eq. 5): p_dc = p_int - r(s) p_int^2 / u(s)^2."""
+    """DC terminal power from internal power (Eq. 4): p_dc = p_int - r(s) p_int^2 / u(s)^2."""
     p_int = np.asarray(p_int, dtype=float)
     k = r_coef(s_mid, p_int > 0, bp) / ocv_pu(s_mid, bp) ** 2
     return p_int - k * p_int ** 2
@@ -41,7 +41,7 @@ def internal_from_dc(p_dc, s_mid, bp: BatteryParams = DEFAULT):
 
 # ---------------------------------------------------------------- converter (PCS)
 def eta_pcs(x, bp: BatteryParams = DEFAULT):
-    """Converter efficiency as a function of relative AC power x = |p_ac|/P_max (Grimaldi et al., 2024, Eq. 29)."""
+    """Converter efficiency eta(x), x = |p_ac|/P_max (Eq. 5; Grimaldi et al., 2024, Eq. 29)."""
     x = np.maximum(np.asarray(x, dtype=float), 1e-9)
     return bp.a1 * x / (bp.a2 + x) + bp.a3 * x + bp.a4
 
@@ -58,7 +58,7 @@ def _bisect(f, target, lo, hi, iters=60):
 
 
 def ac_from_dc(p_dc, bp: BatteryParams = DEFAULT):
-    """AC power from DC power (Eq. 6). Discharge: p_ac = p_dc * eta(x); charge: |p_dc| = |p_ac| * eta(x)."""
+    """AC power from DC power (Eq. 5). Discharge: p_ac = p_dc * eta(x); charge: |p_dc| = |p_ac| * eta(x)."""
     p_dc = np.atleast_1d(np.asarray(p_dc, dtype=float))
     P = bp.P_max
     out = np.zeros_like(p_dc)
@@ -119,7 +119,9 @@ def lin_efficiencies(bp: BatteryParams = DEFAULT):
 
 # ---------------------------------------------------------------- simulator ("true" model)
 def simulate_ac_schedule(p_ac_plan, bp: BatteryParams = DEFAULT, s_init=None, n_fix=6):
-    """Apply an AC power schedule to the nonlinear battery and return the realised SOC path and AC power.
+    """Replay an AC power schedule on the nonlinear battery (evaluation protocol, Section 3.5).
+
+    Returns the realised SOC path and realised AC power.
 
     The battery management system curtails power when an SOC limit would be violated
     (the realised AC power is recomputed for the curtailed step).

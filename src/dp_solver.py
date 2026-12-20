@@ -1,18 +1,17 @@
 """Deterministic dynamic programming for one day of battery scheduling (backward Bellman recursion).
 
-Stage t = 0..T-1 (hours), state = SOC on a grid S = {s_min, s_min+ds, ..., s_max},
+Stage t = 0..T-1 (hours; t = 1..T in the paper), state = SOC on a grid S = {s_min, s_min+ds, ..., s_max},
 decision = next state s' (equivalently the AC power p_ac(s, s')), reward = lambda_t p_ac dt - c_deg.
 
-    V_T(s)  = 0 if s = s0 else -inf                                        (terminal condition)
-    V_t(s)  = max_{s' in A(s)} { lambda_t p(s, s') dt - c(s, s') + V_{t+1}(s') }   (Bellman)
+    V_T(s)  = 0 if s = s0 else -inf                                        (terminal condition, Eq. 9)
+    V_t(s)  = max_{s' in A(s)} { lambda_t p(s, s') dt - c(s, s') + V_{t+1}(s') }   (Bellman, Eqs. 8-9)
 
 Models (which p(.) and c(.) are used):
   'nonlinear_A' : nonlinear efficiency + degradation option A        -> main method (DP-NL)
   'linear'      : constant efficiency + linear throughput degradation -> baseline B3 (DP-LIN, E0 check vs MILP)
-Option B (augmented state with last turning point) is solved by solve_day_optionB.
+Option B (augmented state with last turning point, Eqs. 11a-11c) is solved by solve_day_optionB.
 """
 import time
-from functools import lru_cache
 import numpy as np
 
 from .config import BatteryParams, DEFAULT, GridParams, DEFAULT_GRID
@@ -84,6 +83,7 @@ def solve_day(prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFAULT_GRID
     p_ac = P0[idx[:-1], idx[1:]]
     planned = float(V[j0])
     return dict(soc=soc, p_ac=p_ac, planned_obj=planned,
+                planned_rev=float(np.sum(lam * p_ac) * bp.dt),
                 planned_deg=float(np.sum(C[idx[:-1], idx[1:]])),
                 time=time.perf_counter() - t0, n_states=n)
 
@@ -136,5 +136,8 @@ def solve_day_optionB(prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFA
         i = int(j)
         idx.append(i)
     idx = np.array(idx)
-    return dict(soc=S[idx], p_ac=P0[idx[:-1], idx[1:]], planned_obj=float(V[j0, j0]),
-                time=time.perf_counter() - t0, n_states=n * n)
+    p_ac = P0[idx[:-1], idx[1:]]
+    planned = float(V[j0, j0])
+    planned_rev = float(np.sum(lam * p_ac) * bp.dt)
+    return dict(soc=S[idx], p_ac=p_ac, planned_obj=planned, planned_rev=planned_rev,
+                planned_deg=planned_rev - planned, time=time.perf_counter() - t0, n_states=n * n)

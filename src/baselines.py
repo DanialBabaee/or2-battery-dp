@@ -39,11 +39,11 @@ def rule_based(prices, bp: BatteryParams = DEFAULT, k=2):
     if spread_ok and len(np.intersect1d(cheap, dear)) == 0:
         p[cheap] = -p_c
         p[dear] = p_d
-    return dict(p_ac=p, time=time.perf_counter() - t0, planned_obj=np.nan)
+    return dict(p_ac=p, time=time.perf_counter() - t0, planned_obj=np.nan, planned_rev=np.nan, planned_deg=np.nan)
 
 
 def milp_linear(prices, bp: BatteryParams = DEFAULT, time_limit=60.0):
-    """Linearised MILP. Variables per hour: pc, pd (AC, MW), u (binary); SOC e_1..e_T (MWh)."""
+    """Linearised MILP (Eq. 13). Variables per hour: pc, pd (AC, MW), u (binary); SOC e_1..e_T (MWh)."""
     t0 = time.perf_counter()
     lam = np.asarray(prices, dtype=float)
     T = len(lam)
@@ -86,5 +86,7 @@ def milp_linear(prices, bp: BatteryParams = DEFAULT, time_limit=60.0):
     x = res.x
     p = x[ipd:ipd + T] - x[ipc:ipc + T]
     soc_plan = np.concatenate([[bp.s0], x[ie:ie + T] / E])
+    planned_deg = float(c_lin * np.sum(x[ipd:ipd + T]) * dt / eta_d)
     return dict(p_ac=p, soc_plan=soc_plan, planned_obj=float(-res.fun),
+                planned_rev=float(np.sum(lam * p) * dt), planned_deg=planned_deg,
                 time=time.perf_counter() - t0, status=res.message)
