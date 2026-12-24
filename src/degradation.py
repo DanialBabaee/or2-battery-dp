@@ -88,14 +88,16 @@ def rainflow_cost(soc_path, bp: BatteryParams = DEFAULT):
 
 
 # ---------------------------------------------------------------- planning costs inside DP
-def cost_option_A(s, s_next, bp: BatteryParams = DEFAULT):
+def cost_option_A(s, s_next, bp: BatteryParams = DEFAULT, top=None):
     """Option A (Markov in SOC): marginal depth cost relative to the top of the window (Eq. 10).
 
-    c_A(s, s') = R E max{0, Phi(s_max - s') - Phi(s_max - s)}   (charged only when depth increases).
+    c_A(s, s') = R E max{0, Phi(top - s') - Phi(top - s)}   (charged only when depth increases), top = s_max.
+    Option C (Eq. 11d) calls it with a lower ceiling as top.
     """
     s = np.asarray(s, dtype=float)
     s_next = np.asarray(s_next, dtype=float)
-    inc = phi(bp.s_max - s_next, bp) - phi(bp.s_max - s, bp)
+    top = bp.s_max if top is None else top
+    inc = phi(top - s_next, bp) - phi(top - s, bp)
     return bp.R_rep * bp.E_nom * np.maximum(inc, 0.0)
 
 
@@ -106,6 +108,40 @@ def linear_cost_per_mwh(bp: BatteryParams = DEFAULT):
     """
     d = bp.lin_deg_ref_depth
     return bp.R_rep * float(phi(d, bp)) / d
+
+
+def segment_costs(bp: BatteryParams = DEFAULT):
+    """Cycle-depth segments of Xu et al. (2018b) for the MILP baseline B4 (Eq. 13b).
+
+    Returns (depth width of a segment, marginal cost of each segment in EUR per MWh of internal discharge energy).
+    The usable window is split into equal segments, ordered from the shallowest to the deepest.
+    """
+    J = bp.n_segments
+    edges = np.linspace(0.0, bp.s_max - bp.s_min, J + 1)
+    width = (bp.s_max - bp.s_min) / J
+    return width, bp.R_rep * np.diff(phi(edges, bp)) / width
+
+
+def segment_cost_of_path(soc_path, bp: BatteryParams = DEFAULT):
+    """Degradation cost that the segment model assigns to a given SOC path (used in the tests).
+
+    Energy is charged to and discharged from the shallowest available segment first (Xu et al., 2018b, Theorem 1).
+    """
+    width, c = segment_costs(bp)
+    cap = width * bp.E_nom
+    left = (soc_path[0] - bp.s_min) * bp.E_nom
+    e = np.zeros(len(c))
+    for j in range(len(c)):
+        e[j] = min(cap, max(left, 0.0)); left -= e[j]
+    cost = 0.0
+    for a, b in zip(soc_path[:-1], soc_path[1:]):
+        dE = (b - a) * bp.E_nom
+        for j in range(len(c)):
+            if dE > 0:
+                x = min(dE, cap - e[j]); e[j] += x; dE -= x
+            elif dE < 0:
+                x = min(-dE, e[j]); e[j] -= x; dE += x; cost += c[j] * x
+    return float(cost)
 
 
 def linear_cost_transition(s, s_next, bp: BatteryParams = DEFAULT):

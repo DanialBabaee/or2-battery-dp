@@ -9,10 +9,14 @@ decision = next state s' (equivalently the AC power p_ac(s, s')), reward = lambd
 Models (which p(.) and c(.) are used):
   'nonlinear_A' : nonlinear efficiency + degradation option A        -> main method (DP-NL)
   'linear'      : constant efficiency + linear throughput degradation -> baseline B3 (DP-LIN, E0 check vs MILP)
+  'nonlinear_efficiency_linear_degradation', 'linear_efficiency_option_A' : one nonlinearity at a time (E5)
 Option B (augmented state with last turning point, Eqs. 11a-11c) is solved by solve_day_optionB.
+Option C (search over a daily SOC ceiling, Eq. 11d) is solved by solve_day_optionC.
 """
 import time
 import numpy as np
+from scipy.optimize import linprog
+from scipy.sparse import coo_matrix
 
 from .config import BatteryParams, DEFAULT, GridParams, DEFAULT_GRID
 from . import battery as bat
@@ -37,9 +41,12 @@ def _transition_tables(bp: BatteryParams, gp: GridParams, model: str):
         P = np.where(p_int > 0, p_int * eta_d, p_int / eta_c)
         P = np.where(np.abs(P) <= bp.P_max + 1e-9, P, np.nan)
         C = deg.linear_cost_transition(si, sj, bp)
-    elif model == "nonlinear_nodeg":
+    elif model == "nonlinear_efficiency_linear_degradation":      # E5: isolates the efficiency effect
         P = bat.ac_power_for_transition(si, sj, bp)
-        C = np.zeros_like(P)
+        C = deg.linear_cost_transition(si, sj, bp)
+    elif model == "linear_efficiency_option_A":                   # E5: isolates the degradation effect
+        P = _transition_tables(bp, gp, "linear")[1]
+        C = deg.cost_option_A(si, sj, bp)
     else:
         raise ValueError(model)
     return S, P, C
@@ -86,6 +93,38 @@ def solve_day(prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFAULT_GRID
                 planned_rev=float(np.sum(lam * p_ac) * bp.dt),
                 planned_deg=float(np.sum(C[idx[:-1], idx[1:]])),
                 time=time.perf_counter() - t0, n_states=n)
+
+
+# ---------------------------------------------------------------- the same model given to a general solver (E0)
+def solve_day_lp(prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFAULT_GRID, model="nonlinear_A"):
+    """The grid model of solve_day written as a linear program (Eq. 15) and solved with HiGHS. Used only in E0.
+
+    Variable x[t, a] >= 0 for hour t and admissible move a = (i -> j), with reward lambda_t p(i, j) dt - c(i, j).
+    One balance row per hour and grid state: moves that leave the state minus moves that entered it equal 1 at the
+    start (hour 1, s0), -1 at the end (hour T + 1, s0) and 0 elsewhere. The constraints describe a path through a
+    network, so an optimal solution with x in {0, 1} exists and is one SOC path. No Bellman recursion is involved.
+    """
+    t0 = time.perf_counter()
+    lam = np.asarray(prices, dtype=float)
+    T = len(lam)
+    S, P, C = get_tables(bp, gp, model)
+    n = len(S)
+    j0 = int(np.argmin(np.abs(S - bp.s0)))
+    i, j = np.nonzero(~np.isnan(P))                                    # admissible moves A(s)
+    m = len(i)
+    reward = np.repeat(lam, m) * np.tile(P[i, j], T) * bp.dt - np.tile(C[i, j], T)
+    var, hour, one = np.arange(T * m), np.repeat(np.arange(T), m), np.ones(T * m)
+    A = coo_matrix((np.concatenate([one, -one]),
+                    (np.concatenate([hour * n + np.tile(i, T), (hour + 1) * n + np.tile(j, T)]),
+                     np.concatenate([var, var]))), shape=((T + 1) * n, T * m)).tocsr()
+    b = np.zeros((T + 1) * n)
+    b[j0], b[T * n + j0] = 1.0, -1.0
+    res = linprog(-reward, A_eq=A, b_eq=b, bounds=(0, None), method="highs")
+    if res.status != 0:
+        raise RuntimeError(f"LP failed: {res.message}")
+    x = res.x
+    return dict(planned_obj=float(-res.fun), integral=bool(np.minimum(np.abs(x), np.abs(1 - x)).max() < 1e-6),
+                p_ac=x.reshape(T, m) @ P[i, j], time=time.perf_counter() - t0, n_moves=m)
 
 
 # ---------------------------------------------------------------- option B (augmented state)
@@ -141,3 +180,51 @@ def solve_day_optionB(prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFA
     planned_rev = float(np.sum(lam * p_ac) * bp.dt)
     return dict(soc=S[idx], p_ac=p_ac, planned_obj=planned, planned_rev=planned_rev,
                 planned_deg=planned_rev - planned, time=time.perf_counter() - t0, n_states=n * n)
+
+
+# ---------------------------------------------------------------- option C (daily SOC ceiling)
+def _ceiling_costs(bp: BatteryParams, gp: GridParams):
+    key = (bp, gp, "ceiling")
+    if key not in _TABLE_CACHE:
+        S, _, _ = get_tables(bp, gp, "nonlinear_A")
+        j0 = int(np.argmin(np.abs(S - bp.s0)))
+        _TABLE_CACHE[key] = [(k + 1, deg.cost_option_A(S[:k + 1, None], S[None, :k + 1], bp, top=S[k]))
+                             for k in range(len(S) - 1, j0 - 1, -1)]      # from s_max down to s0
+    return _TABLE_CACHE[key]
+
+
+def solve_day_optionC(prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFAULT_GRID):
+    """Option A solved once for every ceiling m in {s0, ..., s_max}: the SOC may not exceed m and depth is measured
+    from m. Each candidate schedule is priced with full rainflow counting (Eq. 1) and the best one is kept.
+
+    The state stays one-dimensional. The ceiling m = s_max is option A itself, so the result is never worse than
+    DP-NL on the nonlinear model.
+    """
+    t0 = time.perf_counter()
+    lam = np.asarray(prices, dtype=float)
+    T = len(lam)
+    S, P, _ = get_tables(bp, gp, "nonlinear_A")
+    feasible = ~np.isnan(P)
+    P0 = np.where(feasible, P, 0.0)
+    R0 = np.where(feasible, 0.0, -np.inf)
+    j0 = int(np.argmin(np.abs(S - bp.s0)))
+    best = None
+    for n, C in _ceiling_costs(bp, gp):
+        Pn, base = P0[:n, :n], R0[:n, :n] - C
+        V = np.full(n, -np.inf); V[j0] = 0.0
+        policy = np.zeros((T, n), dtype=np.int32)
+        for t in range(T - 1, -1, -1):
+            Q = lam[t] * bp.dt * Pn + base + V[None, :]
+            policy[t] = np.argmax(Q, axis=1)
+            V = Q[np.arange(n), policy[t]]
+        idx = np.empty(T + 1, dtype=np.int32); idx[0] = j0
+        for t in range(T):
+            idx[t + 1] = policy[t, idx[t]]
+        p_ac = P0[idx[:-1], idx[1:]]
+        rev = float(np.sum(lam * p_ac) * bp.dt)
+        cost = deg.rainflow_cost(S[idx], bp)[0]
+        if best is None or rev - cost > best["planned_obj"] + 1e-9:
+            best = dict(soc=S[idx], p_ac=p_ac, planned_obj=rev - cost, planned_rev=rev, planned_deg=cost,
+                        ceiling=float(S[n - 1]), n_states=len(S))
+    best["time"] = time.perf_counter() - t0
+    return best

@@ -11,7 +11,7 @@ from . import degradation as deg
 from . import dp_solver as dps
 from . import baselines as bl
 
-METHODS = ("DP-NL", "DP-LIN", "MILP", "RULE")
+METHODS = ("DP-NL", "DP-LIN", "MILP", "MILP-SEG", "RULE")
 
 
 def evaluate_schedule(prices, p_ac_plan, bp: BatteryParams = DEFAULT):
@@ -46,10 +46,18 @@ def solve(method, prices, bp: BatteryParams = DEFAULT, gp: GridParams = DEFAULT_
         return dps.solve_day(prices, bp, gp, "linear")
     if method == "MILP":
         return bl.milp_linear(prices, bp)
+    if method == "MILP-SEG":
+        return bl.milp_segments(prices, bp)
+    if method == "DP-EFF":                       # E5: nonlinear efficiency, linear degradation
+        return dps.solve_day(prices, bp, gp, "nonlinear_efficiency_linear_degradation")
+    if method == "DP-DEG":                       # E5: constant efficiency, option A degradation
+        return dps.solve_day(prices, bp, gp, "linear_efficiency_option_A")
     if method == "RULE":
         return bl.rule_based(prices, bp)
     if method == "DP-NL-B":
         return dps.solve_day_optionB(prices, bp, gp)
+    if method == "DP-NL-C":
+        return dps.solve_day_optionC(prices, bp, gp)
     raise ValueError(method)
 
 

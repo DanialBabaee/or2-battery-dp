@@ -8,6 +8,8 @@ converter efficiency peak at x (share of rated power),0.343
 converter efficiency at its peak,0.967871070030581
 delta_ref,0.8
 c_lin (EUR per MWh of internal discharge energy),52.97749602211607
+cycles to end of life at 80% depth,4718.984828872142
+"N_100 of Xu et al. (2018b), 1 / 5.24e-4",1908.3969465648854
 2 Phi(0.5) / Phi(1),0.48971014879346353
 B1 charge power (MW),0.4412716788177422
 B1 discharge power (MW),0.36017836874466774

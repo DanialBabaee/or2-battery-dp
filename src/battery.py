@@ -104,7 +104,13 @@ def ac_power_for_transition(s, s_next, bp: BatteryParams = DEFAULT):
 
 
 def lin_efficiencies(bp: BatteryParams = DEFAULT):
-    """Constant one-way efficiencies of the linearised model ('nameplate': rated power, SOC 0.5)."""
+    """Constant one-way efficiencies (eta_c, eta_d) of the linear models.
+
+    Base case: the nonlinear model at rated power and SOC 0.5 (nameplate). If bp.lin_round_trip is set,
+    both one-way efficiencies are the square root of that round-trip value (E5).
+    """
+    if bp.lin_round_trip is not None:
+        return float(np.sqrt(bp.lin_round_trip)), float(np.sqrt(bp.lin_round_trip))
     s = 0.5
     # discharge at rated AC power
     p_dc_d = dc_from_ac(np.array([bp.P_max]), bp)

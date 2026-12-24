@@ -72,7 +72,63 @@ def test_optionB_transitions():
     assert abs(cost - sol["planned_deg"]) < 1e-6, (cost, sol["planned_deg"])
 
 
+def _rainflow_discharge_cost(path):
+    """Benchmark cost of Xu et al. (2018b, Eq. 43): full cycles and discharge half cycles count fully, charge half
+    cycles do not count, and the initial energy is treated as charged from the empty window."""
+    st, dmg = [], 0.0
+    for p in deg.turning_points(np.r_[bp.s_min, path]):
+        st.append(p)
+        while len(st) >= 3 and abs(st[-1] - st[-2]) >= abs(st[-2] - st[-3]):
+            Y = abs(st[-2] - st[-3])
+            if len(st) == 3:
+                dmg += float(deg.phi(Y, bp)) if st[1] < st[0] else 0.0
+                st.pop(0)
+            else:
+                dmg += float(deg.phi(Y, bp))
+                last = st.pop(); st.pop(); st.pop(); st.append(last)
+    dmg += sum(float(deg.phi(a - b, bp)) for a, b in zip(st[:-1], st[1:]) if b < a)
+    return dmg * bp.R_rep * bp.E_nom
+
+
+def test_segment_model_matches_rainflow():
+    # Theorem 2 of Xu et al. (2018b): on paths between segment borders the segment cost equals the rainflow benchmark
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        path = np.r_[0.5, 0.1 + 0.05 * rng.integers(0, 17, 12), 0.5]
+        assert abs(deg.segment_cost_of_path(path, bp) - _rainflow_discharge_cost(path)) < 1e-8
+
+
+def test_segment_milp():
+    # planned cost of the segment MILP equals the segment cost of its own path; terminal SOC and power limits hold;
+    # with one segment the model collapses to B2
+    for d, lam in synthetic_prices(3, seed=5):
+        r = bl.milp_segments(lam, bp)
+        assert abs(r["planned_deg"] - deg.segment_cost_of_path(r["soc_plan"], bp)) < 1e-4
+        assert abs(r["soc_plan"][-1] - bp.s0) < 1e-6 and np.abs(r["p_ac"]).max() <= bp.P_max + 1e-6
+        one, b2 = bl.milp_segments(lam, bp.with_(n_segments=1)), bl.milp_linear(lam, bp)
+        assert abs(one["planned_obj"] - b2["planned_obj"]) < 1e-4
+
+
+def test_optionC_dominates_A():
+    # option C includes option A (ceiling s_max), so its realised profit is never lower; its plan equals its replay
+    for d, lam in synthetic_prices(5, seed=9):
+        a = ev.evaluate_schedule(lam, dps.solve_day(lam, bp)["p_ac"], bp)["profit"]
+        c = dps.solve_day_optionC(lam, bp)
+        rc = ev.evaluate_schedule(lam, c["p_ac"], bp)
+        assert rc["profit"] >= a - 1e-6 and abs(rc["profit"] - c["planned_obj"]) < 1e-6
+        assert c["soc"].max() <= c["ceiling"] + 1e-9
+
+
+def test_dp_matches_solver():
+    # the grid model of DP-NL solved by HiGHS as an LP (Eq. 15) has the same optimum, and its solution is one path
+    for d, lam in synthetic_prices(3, seed=13):
+        a, b = dps.solve_day(lam, bp), dps.solve_day_lp(lam, bp)
+        assert abs(a["planned_obj"] - b["planned_obj"]) < 1e-6 and b["integral"]
+
+
 if __name__ == "__main__":
     for f in [test_rainflow_astm_example, test_transition_roundtrip, test_dp_plan_equals_simulation,
-              test_optionA_full_cycle_matches_rainflow, test_dp_lin_matches_milp, test_optionB_transitions]:
+              test_optionA_full_cycle_matches_rainflow, test_dp_lin_matches_milp, test_optionB_transitions,
+              test_segment_model_matches_rainflow, test_segment_milp, test_optionC_dominates_A,
+              test_dp_matches_solver]:
         f(); print("ok", f.__name__)

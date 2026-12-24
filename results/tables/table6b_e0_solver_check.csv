@@ -1,0 +1,2 @@
+n_days,moves_per_hour,dpnl_planned_total,solver_planned_total,max_abs_gap,days_equal,solver_always_integral,mean_time_dp_ms,mean_time_solver_ms
+366,5606,27798.708341436366,27798.708341436366,2.2737367544323206e-13,366,True,0.8124354371589587,1223.512710363388

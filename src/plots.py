@@ -1,4 +1,4 @@
-"""Figures of the paper (Figure 2 and Figures 3-10). Every figure is drawn from the files in results/.
+"""Figures of the paper (Figure 2 and Figures 3-11). Every figure is drawn from the files in results/.
 
 Static PNG images at 300 dpi. Each method keeps one colour in every figure.
 """
@@ -12,12 +12,12 @@ from matplotlib.ticker import FuncFormatter
 
 from .config import DEFAULT as BP
 
-COLORS = {"DP-NL": "#257de0", "MILP": "#f47230", "DP-LIN": "#00b894", "RULE": "#c98a00", "DP-NL-B": "#d6578f"}
-STYLE = {"DP-NL": dict(lw=2.2, marker="o", ms=2.5), "MILP": dict(lw=2.4), "DP-LIN": dict(lw=1.4, ls=(0, (4, 2))),
-         "RULE": dict(lw=1.5), "DP-NL-B": dict(lw=1.5)}   # DP-LIN dashed on top of the MILP (near-identical)
-LABELS = {"DP-NL": "DP-NL (this study)", "MILP": "B2 linearised MILP", "DP-LIN": "B3 DP-LIN",
+COLORS = {"DP-NL": "#257de0", "MILP": "#f47230", "DP-LIN": "#00b894", "MILP-SEG": "#7a4fd0", "RULE": "#c98a00", "DP-NL-B": "#d6578f"}
+STYLE = {"DP-NL": dict(lw=2.2, marker="o", ms=2.5), "MILP": dict(lw=3.2), "DP-LIN": dict(lw=1.4, ls=(0, (4, 2))),
+         "MILP-SEG": dict(lw=1.4, ls=(2, (2, 4))), "RULE": dict(lw=1.5), "DP-NL-B": dict(lw=1.5)}   # B3 and B4 dashes interleave on top of B2 where they coincide
+LABELS = {"DP-NL": "DP-NL (this study)", "MILP": "B2 linearised MILP", "DP-LIN": "B3 DP-LIN", "MILP-SEG": "B4 segment MILP",
           "RULE": "B1 rule-based", "DP-NL-B": "DP-NL, option B"}
-ORDER = ["DP-NL", "MILP", "DP-LIN", "RULE"]
+ORDER = ["DP-NL", "RULE", "MILP", "DP-LIN", "MILP-SEG"]
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 
 plt.rcParams.update({
@@ -66,7 +66,7 @@ def fig_prices(s_local, out):
 
 # ---------------------------------------------------------------- Figure 3: sample day
 def pick_sample_day(daily):
-    """A typical trading day: among the 24-hour days on which all four methods trade, the day whose
+    """A typical trading day: among the 24-hour days on which all five methods trade, the day whose
     DP-NL minus MILP profit difference is closest to the median of those days."""
     d = daily[(daily.hours == 24) & daily.method.isin(ORDER)]
     active = d.pivot(index="day", columns="method", values="hours_active")
@@ -98,7 +98,7 @@ def fig_sample_day(schedules, day, out):
 # ---------------------------------------------------------------- Figure 6: annual results
 def fig_annual(e2, out):
     t = e2.set_index("method").loc[ORDER]
-    fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.9), gridspec_kw={"width_ratios": [1, 1.25]})
+    fig, ax = plt.subplots(1, 2, figsize=(6.5, 3.1), gridspec_kw={"width_ratios": [1, 1.25]})
     y = np.arange(len(ORDER))[::-1]
     ax[0].barh(y, t.profit / 1000, color=[COLORS[m] for m in ORDER], height=0.55)
     for yi, m in zip(y, ORDER):
@@ -110,29 +110,29 @@ def fig_annual(e2, out):
     w = 0.36
     ax[1].barh(y + w / 2, t.revenue / 1000, height=w, color="#2370cd", label="market revenue")
     ax[1].barh(y - w / 2, t.deg_cost / 1000, height=w, color="#9dc8f7", label="rainflow degradation cost")
-    ax[1].set_yticks(y, ["DP-NL", "B2", "B3", "B1"]); ax[1].grid(axis="y", visible=False)
-    ax[1].set_xlim(0, t.revenue.max() / 1000 * 1.55)
-    ax[1].set_xlabel("Thousand EUR"); ax[1].legend(loc="lower right", fontsize=7.5)
+    ax[1].set_yticks(y, ["DP-NL", "B1", "B2", "B3", "B4"]); ax[1].grid(axis="y", visible=False)
+    ax[1].set_xlim(0, t.revenue.max() / 1000 * 1.1); ax[1].set_ylim(-1.35, len(ORDER) - 0.5)
+    ax[1].set_xlabel("Thousand EUR"); ax[1].legend(loc="lower center", ncol=2, fontsize=7.5)
     _title(ax[1], "(b) Revenue and degradation cost")
     _save(fig, out, "fig6_annual_results.png")
 
 
 # ---------------------------------------------------------------- Figure 4: planned vs realised
 def fig_planned_realised(daily, out):
-    fig, ax = plt.subplots(1, 2, figsize=(6.5, 3.1), sharex=True, sharey=True)
-    lim = [daily[daily.method.isin(["MILP", "DP-NL"])][["planned_obj", "profit"]].min().min() - 10,
-           daily[daily.method.isin(["MILP", "DP-NL"])][["planned_obj", "profit"]].max().max() + 10]
-    for a, m, tag in ((ax[0], "MILP", "(a)"), (ax[1], "DP-NL", "(b)")):
+    fig, ax = plt.subplots(1, 3, figsize=(6.5, 2.75), sharex=True, sharey=True)
+    v = daily[daily.method.isin(["MILP", "MILP-SEG", "DP-NL"])][["planned_obj", "profit"]]
+    lim = [v.min().min() - 10, v.max().max() + 10]
+    for a, m, tag in ((ax[0], "MILP", "(a)"), (ax[1], "MILP-SEG", "(b)"), (ax[2], "DP-NL", "(c)")):
         x = daily[daily.method == m]
         a.plot(lim, lim, color=INK2, lw=0.8, ls="--", label="planned = realised")
         a.scatter(x.planned_obj, x.profit, s=9, color=COLORS[m], alpha=0.65, lw=0, label="one day")
-        a.text(0.04, 0.95, f"annual: planned {x.planned_obj.sum() / 1000:.1f}k,\nrealised {x.profit.sum() / 1000:.1f}k EUR",
-               transform=a.transAxes, va="top", fontsize=8)
+        a.text(0.04, 0.95, f"annual, thousand EUR:\nplanned {x.planned_obj.sum() / 1000:.1f}\nrealised {x.profit.sum() / 1000:.1f}",
+               transform=a.transAxes, va="top", fontsize=7.5)
         a.set_xlim(lim); a.set_ylim(lim); a.set_aspect("equal")
         a.set_xlabel("Planned profit (EUR/day)")
         _title(a, f"{tag} {LABELS[m]}")
     ax[0].set_ylabel("Realised profit (EUR/day)")
-    ax[1].legend(loc="lower right")
+    ax[2].legend(loc="lower right", fontsize=7)
     _save(fig, out, "fig4_planned_vs_realised.png")
 
 
@@ -145,7 +145,7 @@ def fig_operation(cycles, schedules, out):
     for i, m in enumerate(ORDER):
         c = cycles[cycles.method == m]
         h, _ = np.histogram(c.depth.clip(upper=0.8 - 1e-9), bins=bins, weights=c["count"])
-        ax[0].bar(centers + (i - 1.5) * w, h, width=w * 0.9, color=COLORS[m], label=LABELS[m])
+        ax[0].bar(centers + (i - (len(ORDER) - 1) / 2) * w, h, width=w * 0.9, color=COLORS[m], label=LABELS[m])
     ax[0].set_xlabel("Cycle depth (% of capacity)"); ax[0].set_ylabel("Rainflow cycles per year")
     ax[0].set_xticks(100 * bins[::2]); ax[0].grid(axis="x", visible=False)
     _title(ax[0], "(a) Cycle depth distribution")
@@ -157,7 +157,7 @@ def fig_operation(cycles, schedules, out):
     for i, m in enumerate(ORDER):
         v = act[act.method == m].p_real.abs() / BP.P_max
         h, _ = np.histogram(v.clip(upper=1 - 1e-9), bins=pb)
-        ax[1].bar(pc + (i - 1.5) * w2, h, width=w2 * 0.9, color=COLORS[m])
+        ax[1].bar(pc + (i - (len(ORDER) - 1) / 2) * w2, h, width=w2 * 0.9, color=COLORS[m])
     ax[1].set_xlabel("AC power (% of rated power)"); ax[1].set_ylabel("Active hours per year")
     ax[1].grid(axis="x", visible=False)
     _title(ax[1], "(b) Power level in active hours")
@@ -170,6 +170,8 @@ def fig_monthly(mon, out):
     months = mon.index.values
     for m in ORDER:
         st = dict(STYLE[m]); st.setdefault("marker", "o"); st["ms"] = 3.5
+        if m == "MILP-SEG":
+            st["ls"] = "-"
         ax.plot(months, mon[m] / 1000, color=COLORS[m], label=LABELS[m], **st)
     ax.set_xticks(months, ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
     ax.set_ylabel("Realised profit (thousand EUR)"); ax.set_ylim(bottom=0)
@@ -184,25 +186,32 @@ def fig_sensitivity(e3, out):
     names = {"SOC grid step (%)": "SOC grid step (%)", "k_p": "Stress exponent $k_p$",
              "N_100": "Cycle life $N_{100}$", "R (EUR/kWh)": "Replacement cost R (EUR/kWh)",
              "kappa_u": r"OCV slope $\kappa_u$", "kappa_r": r"Resistance rise $\kappa_r$"}
-    fig, axs = plt.subplots(2, 3, figsize=(6.5, 4.2), sharey=True)
+    fig, axs = plt.subplots(2, 3, figsize=(6.5, 4.5), sharey=True)
     for a, p in zip(axs.ravel(), params):
         x = e3[e3.parameter == p].sort_values("value_num")
-        a.plot(x.value_num, x.dpnl_gain_pct, color=COLORS["DP-NL"], marker="o", ms=4)
         b = x[x.is_base]
-        a.scatter(b.value_num, b.dpnl_gain_pct, s=60, facecolor="white", edgecolor=COLORS["DP-NL"], zorder=3,
-                  lw=1.5, label="base case")
-        for xv, yv in zip(x.value_num, x.dpnl_gain_pct):
-            a.annotate(f"{yv:.1f}", (xv, yv), textcoords="offset points", xytext=(0, 6), ha="center", fontsize=7)
-        a.set_xticks(x.value_num); a.set_xticklabels([f"{v:g}" for v in x.value_num])
+        for col, c, lab, dy in (("dpnl_gain_pct", COLORS["MILP"], "gain over B2 (linearised MILP)", 6),
+                                ("dpnl_gain_vs_segment_pct", COLORS["MILP-SEG"], "gain over B4 (segment MILP)", -13)):
+            a.plot(x.value_num, x[col], color=c, marker="o", ms=4, label=lab)
+            a.scatter(b.value_num, b[col], s=45, facecolor="white", edgecolor=c, zorder=3, lw=1.4)
+            for xv, yv in zip(x.value_num, x[col]):
+                if p == "N_100" and xv == 2000:          # 1908 and 2000 are too close to label both
+                    continue
+                a.annotate(f"{yv:.1f}", (xv, yv), textcoords="offset points", xytext=(0, dy), ha="center", fontsize=7)
+        ticks = [v for v in x.value_num if not (p == "N_100" and v == 2000)]
+        a.set_xticks(ticks); a.set_xticklabels([f"{v:g}" for v in ticks])
         a.set_xlabel(names[p]); a.axhline(0, color=INK2, lw=0.6)
     for a in axs[:, 0]:
-        a.set_ylabel("Gain over B2 (%)")
-    axs[0, 0].legend(loc="lower left")
+        a.set_ylabel("Gain of DP-NL (%)")
+    h, lab = axs[0, 0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.01))
     top = max(e3.dpnl_gain_pct.max() * 1.25, 1)
-    axs[0, 0].set_ylim(min(0, e3.dpnl_gain_pct.min() * 1.3) - 0.5, top)
-    fig.suptitle("Realised-profit gain of DP-NL over the linearised MILP (B2) in the sensitivity runs",
+    axs[0, 0].set_ylim(min(0, e3.dpnl_gain_vs_segment_pct.min() * 1.3) - 3.0, top)
+    fig.suptitle("Realised-profit gain of DP-NL over the two MILPs in the sensitivity runs (open circles: base case)",
                  x=0.01, ha="left", fontsize=9.5)
-    _save(fig, out, "fig8_sensitivity.png")
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    fig.savefig(Path(out) / "fig8_sensitivity.png", metadata={"Software": None})
+    plt.close(fig)
 
 
 # ---------------------------------------------------------------- Figure 9: grid resolution
@@ -240,6 +249,31 @@ def fig_option_ab(daily, out):
     _save(fig, out, "fig10_option_A_vs_B.png")
 
 
+# ---------------------------------------------------------------- Figure 11: baseline calibration
+def fig_calibration(e5, out):
+    fig, ax = plt.subplots(1, 2, figsize=(6.5, 3.2), sharey=True)
+    short = {"base: nameplate efficiency, reference depth 80%": "base (81.6%, depth 80%)",
+             "reference depth 60%": "depth 60%", "reference depth 50%": "depth 50%", "reference depth 40%": "depth 40%",
+             "round-trip efficiency 88.5%": "efficiency 88.5%",
+             "round-trip efficiency 88.5%, reference depth 60%": "88.5%, depth 60%",
+             "base: nameplate efficiency, 16 depth segments": "base (81.6%)"}
+    x = e5[e5.planner.isin(["B2", "B4"])].reset_index(drop=True)
+    y = np.arange(len(x))[::-1]
+    col = [COLORS["MILP"] if p == "B2" else COLORS["MILP-SEG"] for p in x.planner]
+    for a, v, nd in ((ax[0], x.gap_pct_of_realised, 1), (ax[1], x.dpnl_gain_pct, 1)):
+        a.barh(y, v, color=col, height=0.6)
+        for yi, vi in zip(y, v):
+            a.annotate(f"{vi:.{nd}f}", (vi, yi), textcoords="offset points", xytext=(4 if vi >= 0 else -4, 0),
+                       va="center", ha="left" if vi >= 0 else "right", fontsize=8)
+        a.axvline(0, color=INK2, lw=0.8); a.grid(axis="y", visible=False)
+    ax[0].set_yticks(y, [f"{p}: {short[s]}" for p, s in zip(x.planner, x.setting)])
+    ax[0].set_xlim(-36, 36); ax[0].set_xlabel("Realised minus planned profit (% of realised)")
+    ax[1].set_xlim(0, x.dpnl_gain_pct.max() * 1.18); ax[1].set_xlabel("Gain of DP-NL (%)")
+    _title(ax[0], "(a) Error of the plan")
+    _title(ax[1], "(b) Realised-profit gain of DP-NL")
+    _save(fig, out, "fig11_baseline_calibration.png")
+
+
 def all_figures(res_dir, s_local):
     res = Path(res_dir)
     out = res / "figures"
@@ -260,4 +294,5 @@ def all_figures(res_dir, s_local):
     fig_sensitivity(e3, out)
     fig_grid(pd.read_csv(tabs / "table6_e0_validation.csv"), e3, out)
     fig_option_ab(daily, out)
+    fig_calibration(pd.read_csv(tabs / "table12_e5_baseline_calibration.csv"), out)
     return day
