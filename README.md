@@ -1,8 +1,10 @@
-# Deterministic DP for battery charge–discharge scheduling under known day-ahead prices
+# *Deterministic Dynamic Programming for Battery Charge–Discharge Scheduling under Known Electricity Prices with Nonlinear Efficiency and Degradation*
 
-Code and data for the course project *Deterministic Dynamic Programming for Battery Charge–Discharge
-Scheduling under Known Electricity Prices with Nonlinear Efficiency and Degradation*
-(Operations Research 2, School of Industrial Engineering, University of Tehran).
+University of Tehran | College of Engineering<br>
+Faculty of Industrial Engineering<br>
+Course of Operations Research 2
+
+This repository holds the code and data of the project.
 
 A 1 MW / 2 MWh battery trades on the DE-LU day-ahead market in 2024 at hourly resolution. The main
 method is deterministic dynamic programming (DP-NL) with a nonlinear battery model: equivalent-circuit
@@ -68,6 +70,7 @@ Equation, table and figure numbers refer to the paper.
 | `src/experiments.py` | Experiments E0–E5 and their summary tables | Tables 6–12 |
 | `src/plots.py` | All figures | Figures 2–11 |
 | `run_all.py` | One command for every result | |
+| `phase4/make_fig12_table13.py` | Figure and table of the final phase, drawn from the files in `results/` and `data/` | Figure 12, Table 13 |
 | `tests/test_core.py` | Unit tests: rainflow against the ASTM E1049 example, model round trip, DP plan against replay, option A against rainflow, DP-LIN against the MILP, option B costs against Eqs. (11a)–(11c), segment model against rainflow (Theorem 2 of Xu et al., 2018), segment MILP against its own path cost and against B2, option C against option A, DP-NL against HiGHS | |
 
 ## Outputs in `results/`
@@ -100,6 +103,12 @@ Column names: profits, revenues and costs in EUR; `efc` = equivalent full cycles
 energy divided by capacity); `*_gain_pct` = relative difference of realised profit; `time_s` and `*_ms` =
 solve time per day. Solve times exclude the one-off computation of the DP transition tables, which `table10` reports as `dpnl_table_build_time_ms`.
 
+## Figure 12 and Table 13 in `phase4/`
+
+`python phase4/make_fig12_table13.py` draws Figure 12 (gain by daily price spread) and Table 13 (main results with their
+tested ranges). It only reads the published result files, solves no model and changes nothing in `results/`. Its outputs
+are `fig12_gain_by_spread.png`, `table13_main_results.csv` and `fig12_table13.xlsx`, stored next to the script.
+
 ## Assumptions
 
 Parameters taken from the literature are cited next to each value in `src/config.py`. The stress exponent
@@ -120,7 +129,8 @@ download date, coverage and SHA-256 checksum of the raw file. The code is MIT-li
 ## Cite
 
 See `CITATION.cff`. Every release is archived on Zenodo. All versions:
-[10.5281/zenodo.24965552](https://doi.org/10.5281/zenodo.24965552); version 0.2.1:
+[10.5281/zenodo.24965552](https://doi.org/10.5281/zenodo.24965552); version 0.2.2:
+[10.5281/zenodo.25594882](https://doi.org/10.5281/zenodo.25594882); version 0.2.1:
 [10.5281/zenodo.25443279](https://doi.org/10.5281/zenodo.25443279); version 0.2.0:
 [10.5281/zenodo.25442211](https://doi.org/10.5281/zenodo.25442211); version 0.1.0:
 [10.5281/zenodo.24965553](https://doi.org/10.5281/zenodo.24965553).
